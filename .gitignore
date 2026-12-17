@@ -1,0 +1,21 @@
+# Rust build artifacts (keep engine/Cargo.lock tracked for binary builds)
+engine/target/
+
+# Packaged macOS app bundle and compiled binaries
+build/
+
+# SwiftPM / Xcode build files
+app/.build/
+app/.swiftpm/
+DerivedData/
+
+# Local runtime state & logs (if ever created inside repo)
+*.db
+*.db-shm
+*.db-wal
+*.sock
+*.pid
+*.log
+
+# macOS Finder metadata
+.DS_Store

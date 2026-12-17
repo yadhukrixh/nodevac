@@ -1,0 +1,14 @@
+[package]
+name = "nh-daemon"
+version = "0.1.0"
+edition = "2021"
+description = "Background monitoring and lifecycle daemon for Node Hibernate"
+
+[[bin]]
+name = "node-hibernated"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+nh-core = { path = "../nh-core" }
+serde_json = "1.0"

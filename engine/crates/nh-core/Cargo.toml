@@ -1,0 +1,10 @@
+[package]
+name = "nh-core"
+version = "0.1.0"
+edition = "2021"
+description = "Core storage, discovery, process monitoring, and lifecycle engine for Node Hibernate"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

@@ -1,0 +1,13 @@
+[package]
+name = "nh-cli"
+version = "0.1.0"
+edition = "2021"
+description = "CLI utility and shell-integration bridge for Node Hibernate"
+
+[[bin]]
+name = "node-hibernate"
+path = "src/main.rs"
+
+[dependencies]
+nh-core = { path = "../nh-core" }
+serde_json = "1.0"
