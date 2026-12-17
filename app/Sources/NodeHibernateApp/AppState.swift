@@ -64,15 +64,13 @@ final class AppState: ObservableObject {
     }
 
     func bundledExecutableURL(named name: String) -> URL? {
-        let aliases = name == "node-hibernate" ? ["nodevac", "node-hibernate"] : [name]
         if let macOSDir = Bundle.main.executableURL?.deletingLastPathComponent() {
-            for alias in aliases {
-                let candidate = macOSDir.appendingPathComponent(alias)
-                if FileManager.default.isExecutableFile(atPath: candidate.path) {
-                    return candidate
-                }
+            let candidate = macOSDir.appendingPathComponent(name)
+            if FileManager.default.isExecutableFile(atPath: candidate.path) {
+                return candidate
             }
         }
+        let aliases = name == "node-hibernate" ? ["nodevac", "node-hibernate"] : [name]
         let home = FileManager.default.homeDirectoryForCurrentUser
         for alias in aliases {
             for fallback in [

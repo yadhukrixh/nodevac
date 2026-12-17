@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.0)"
+        required: true
+        default: "v0.2.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Rust dependencies
+        working-directory: engine
+        run: cargo fetch --locked
+
+      - name: Run tests
+        working-directory: engine
+        run: cargo test --locked --offline
+
+      - name: Build NodeVac.app
+        run: ./scripts/build.sh
+
+      - name: Optional Apple Developer ID signing & notarization
+        id: sign
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [[ -n "$APPLE_CERTIFICATE_P12" && -n "$APPLE_CERTIFICATE_PASSWORD" && -n "$APPLE_ID" && -n "$APPLE_APP_PASSWORD" && -n "$APPLE_TEAM_ID" ]]; then
+            echo "==> Signing and notarizing with Developer ID..."
+            KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+            CERT_PATH="$RUNNER_TEMP/certificate.p12"
+            echo -n "$APPLE_CERTIFICATE_P12" | base64 --decode -o "$CERT_PATH"
+
+            security create-keychain -p "temp-keychain-pass" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "temp-keychain-pass" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH"
+
+            SIGN_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | head -n 1 | sed -E 's/.*"(.*)"/\1/')"
+            codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" build/NodeVac.app
+
+            ditto -c -k --keepParent build/NodeVac.app "$RUNNER_TEMP/notarize.zip"
+            xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+              --apple-id "$APPLE_ID" \
+              --password "$APPLE_APP_PASSWORD" \
+              --team-id "$APPLE_TEAM_ID" \
+              --wait
+            xcrun stapler staple build/NodeVac.app
+            echo "notarized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "==> Apple Developer secrets not configured; using ad-hoc signature."
+            echo "notarized=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package DMG, ZIP, and checksums
+        run: ./scripts/package_release.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VER="${{ steps.meta.outputs.version }}"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+
+          {
+            echo "## NodeVac ${TAG} (macOS Apple Silicon)"
+            echo ""
+            echo "Download **NodeVac-v${VER}-arm64.dmg**, open it, and drag **NodeVac.app** to **Applications**."
+            if [[ "${{ steps.sign.outputs.notarized }}" != "true" ]]; then
+              echo ""
+              echo "### First-Launch Note (Ad-Hoc Signed Build)"
+              echo "Because this build is not notarized with a paid Apple Developer ID certificate, macOS Gatekeeper may block it on first launch. To open it:"
+              echo "- **System Settings → Privacy & Security → Open Anyway**, or"
+              echo "- Run in Terminal: \`xattr -cr /Applications/NodeVac.app\`"
+            fi
+          } > "$NOTES_FILE"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "build/dist/NodeVac-v${VER}-arm64.dmg" \
+              "build/dist/NodeVac-v${VER}-arm64.zip" \
+              "build/dist/SHA256SUMS.txt" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              "build/dist/NodeVac-v${VER}-arm64.dmg" \
+              "build/dist/NodeVac-v${VER}-arm64.zip" \
+              "build/dist/SHA256SUMS.txt" \
+              --title "NodeVac ${TAG}" \
+              --notes-file "$NOTES_FILE"
+          fi

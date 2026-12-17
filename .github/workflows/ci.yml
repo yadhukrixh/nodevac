@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch Rust dependencies
+        working-directory: engine
+        run: cargo fetch --locked
+
+      - name: Run Rust unit & integration tests
+        working-directory: engine
+        run: cargo test --locked --offline
+
+      - name: Build NodeVac.app release bundle
+        run: ./scripts/build.sh
+
+      - name: Run end-to-end verification suite
+        run: ./scripts/run_tests.sh
