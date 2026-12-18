@@ -376,73 +376,108 @@ struct DashboardView: View {
     }
 
     private var projectListPane: some View {
-        ScrollView {
-            LazyVStack(spacing: 6) {
-                if filteredProjects.isEmpty {
-                    Text("No matching projects")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .padding(.top, 40)
-                } else {
-                    ForEach(filteredProjects) { proj in
-                        let isSelected = selectedProject?.id == proj.id
-                        Button {
-                            selectedProjectId = proj.id
-                        } label: {
-                            HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(proj.name)
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundColor(.primary)
-                                            .lineLimit(1)
-                                        if proj.isMonorepo {
-                                            Text("Monorepo")
-                                                .font(.system(size: 10, weight: .medium))
-                                                .padding(.horizontal, 5)
-                                                .padding(.vertical, 1)
-                                                .background(Color.purple.opacity(0.14))
-                                                .foregroundColor(.purple)
-                                                .cornerRadius(4)
-                                        }
-                                    }
-                                    Text(proj.path)
-                                        .font(.caption2)
-                                        .foregroundColor(.secondary)
-                                        .lineLimit(1)
-                                }
+        Group {
+            if filteredProjects.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: state.projects.isEmpty ? "folder.badge.plus" : "magnifyingglass")
+                        .font(.system(size: 36, weight: .light))
+                        .foregroundColor(state.projects.isEmpty ? NodeVacTheme.brand : .secondary)
 
-                                Spacer()
+                    Text(state.projects.isEmpty ? "No Projects Registered" : "No Matching Projects")
+                        .font(.headline)
+                        .foregroundColor(.primary)
 
-                                VStack(alignment: .trailing, spacing: 3) {
-                                    StatusBadge(state: proj.state)
-                                    Text(
-                                        proj.nodeModulesExists
-                                            ? ByteFormatting.string(proj.allocatedBytes)
-                                            : (proj.lastReclaimedBytes > 0
-                                                ? "Saved \(ByteFormatting.string(proj.lastReclaimedBytes))"
-                                                : "0 B")
-                                    )
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundColor(.secondary)
-                                }
-                            }
-                            .padding(10)
-                            .background(isSelected ? NodeVacTheme.brandSoft : NodeVacTheme.cardBackground)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9)
-                                    .stroke(
-                                        isSelected ? NodeVacTheme.brand.opacity(0.5) : NodeVacTheme.subtleBorder,
-                                        lineWidth: 1
-                                    )
-                            )
-                            .cornerRadius(9)
+                    Text(
+                        state.projects.isEmpty
+                            ? "Scan a workspace folder or add a project to track and reclaim dependency storage."
+                            : "No projects match your current search or filter."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 260)
+
+                    if state.projects.isEmpty {
+                        Button("Scan Folder…") {
+                            state.chooseFolderAndScan()
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderedProminent)
+                        .tint(NodeVacTheme.brand)
+                        .controlSize(.small)
+                    } else {
+                        Button("Clear Filters") {
+                            searchText = ""
+                            stateFilter = .all
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
                 }
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(filteredProjects) { proj in
+                            let isSelected = selectedProject?.id == proj.id
+                            Button {
+                                selectedProjectId = proj.id
+                            } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Text(proj.name)
+                                                .font(.system(size: 13, weight: .semibold))
+                                                .foregroundColor(.primary)
+                                                .lineLimit(1)
+                                            if proj.isMonorepo {
+                                                Text("Monorepo")
+                                                    .font(.system(size: 10, weight: .medium))
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 1)
+                                                    .background(Color.purple.opacity(0.14))
+                                                    .foregroundColor(.purple)
+                                                    .cornerRadius(4)
+                                            }
+                                        }
+                                        Text(proj.path)
+                                            .font(.caption2)
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                    }
+
+                                    Spacer()
+
+                                    VStack(alignment: .trailing, spacing: 3) {
+                                        StatusBadge(state: proj.state)
+                                        Text(
+                                            proj.nodeModulesExists
+                                                ? ByteFormatting.string(proj.allocatedBytes)
+                                                : (proj.lastReclaimedBytes > 0
+                                                    ? "Saved \(ByteFormatting.string(proj.lastReclaimedBytes))"
+                                                    : "0 B")
+                                        )
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundColor(.secondary)
+                                    }
+                                }
+                                .padding(10)
+                                .background(isSelected ? NodeVacTheme.brandSoft : NodeVacTheme.cardBackground)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 9)
+                                        .stroke(
+                                            isSelected ? NodeVacTheme.brand.opacity(0.5) : NodeVacTheme.subtleBorder,
+                                            lineWidth: 1
+                                        )
+                                )
+                                .cornerRadius(9)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(12)
+                }
             }
-            .padding(12)
         }
     }
 
@@ -714,46 +749,63 @@ struct DashboardView: View {
             .padding(16)
             Divider()
 
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(state.logs) { log in
-                        HStack(spacing: 12) {
-                            Image(systemName: logIcon(log.operation, status: log.status))
-                                .foregroundColor(log.status == "error" ? .red : NodeVacTheme.brand)
-                                .frame(width: 20)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(log.projectName)
-                                        .font(.subheadline.weight(.medium))
-                                    Text(log.operation.uppercased())
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.primary.opacity(0.06))
-                                        .cornerRadius(4)
-                                }
-                                Text(log.message)
-                                    .font(.caption)
-                                    .foregroundColor(log.status == "error" ? .red : .secondary)
-                            }
-
-                            Spacer()
-
-                            Text(TimeFormatting.absolute(log.createdAt))
-                                .font(.caption2.monospacedDigit())
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(10)
-                        .background(NodeVacTheme.cardBackground)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(NodeVacTheme.subtleBorder, lineWidth: 1)
-                        )
-                        .cornerRadius(8)
-                    }
+            if state.logs.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 38, weight: .light))
+                        .foregroundColor(.secondary)
+                    Text("No Activity Yet")
+                        .font(.headline)
+                    Text("Project scans, dependency vacuuming, and automatic restorations will appear here.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
                 }
-                .padding(14)
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(state.logs) { log in
+                            HStack(spacing: 12) {
+                                Image(systemName: logIcon(log.operation, status: log.status))
+                                    .foregroundColor(log.status == "error" ? .red : NodeVacTheme.brand)
+                                    .frame(width: 20)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(log.projectName)
+                                            .font(.subheadline.weight(.medium))
+                                        Text(log.operation.uppercased())
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Color.primary.opacity(0.06))
+                                            .cornerRadius(4)
+                                    }
+                                    Text(log.message)
+                                        .font(.caption)
+                                        .foregroundColor(log.status == "error" ? .red : .secondary)
+                                }
+
+                                Spacer()
+
+                                Text(TimeFormatting.absolute(log.createdAt))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundColor(.secondary)
+                            }
+                            .padding(10)
+                            .background(NodeVacTheme.cardBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(NodeVacTheme.subtleBorder, lineWidth: 1)
+                            )
+                            .cornerRadius(8)
+                        }
+                    }
+                    .padding(14)
+                }
             }
         }
     }
