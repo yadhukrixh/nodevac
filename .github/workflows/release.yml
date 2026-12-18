@@ -2,35 +2,62 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.2.0)"
-        required: true
-        default: "v0.2.0"
+        description: "Release tag (optional, e.g. v0.2.3)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Determine release tag
         id: meta
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.tag }}" ]]; then
             TAG="${{ github.event.inputs.tag }}"
-          else
+          elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG="${GITHUB_REF_NAME}"
+          else
+            PLIST_VER="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" app/Resources/Info.plist 2>/dev/null || echo "0.2.0")"
+            CANDIDATE="v${PLIST_VER#v}"
+            if git rev-parse -q --verify "refs/tags/${CANDIDATE}" >/dev/null; then
+              LATEST_TAG="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+              if [[ -n "$LATEST_TAG" ]]; then
+                BASE="${LATEST_TAG#v}"
+                MAJOR="${BASE%%.*}"
+                REST="${BASE#*.}"
+                MINOR="${REST%%.*}"
+                PATCH="${REST##*.}"
+                TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+              else
+                TAG="v0.2.1"
+              fi
+            else
+              TAG="$CANDIDATE"
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: $TAG"
 
       - name: Fetch Rust dependencies
         working-directory: engine
@@ -115,6 +142,7 @@ jobs:
               "build/dist/NodeVac-v${VER}-arm64.dmg" \
               "build/dist/NodeVac-v${VER}-arm64.zip" \
               "build/dist/SHA256SUMS.txt" \
+              --target "$GITHUB_SHA" \
               --title "NodeVac ${TAG}" \
               --notes-file "$NOTES_FILE"
           fi

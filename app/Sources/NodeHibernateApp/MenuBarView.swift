@@ -201,31 +201,51 @@ struct MenuBarView: View {
     private var projectsSection: some View {
         Group {
             if filteredProjects.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "tray")
-                        .font(.title3)
-                        .foregroundColor(.secondary)
-                    Text(state.projects.isEmpty ? "No projects registered yet" : "No projects in this filter")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                VStack(spacing: 10) {
+                    Image(systemName: state.projects.isEmpty ? "folder.badge.plus" : "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 32, weight: .light))
+                        .foregroundColor(state.projects.isEmpty ? NodeVacTheme.brand : .secondary)
+
+                    Text(state.projects.isEmpty ? "No projects registered yet" : "No \(filter.rawValue.lowercased()) projects")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.primary)
+
+                    Text(
+                        state.projects.isEmpty
+                            ? "Scan a development folder to monitor and reclaim space from idle node_modules."
+                            : "There are currently no projects matching this filter."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 300)
+
                     if state.projects.isEmpty {
                         Button("Scan Development Folder…") {
                             NSApp.activate(ignoringOtherApps: true)
                             state.chooseFolderAndScan()
                         }
+                        .buttonStyle(.borderedProminent)
+                        .tint(NodeVacTheme.brand)
                         .controlSize(.small)
+                        .padding(.top, 2)
+                    } else {
+                        Button("Show All Projects") {
+                            filter = .all
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .padding(.top, 2)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
-                .background(NodeVacTheme.cardBackground.opacity(0.6))
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(NodeVacTheme.cardBackground.opacity(0.75))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(NodeVacTheme.subtleBorder, lineWidth: 1)
+                )
                 .cornerRadius(10)
-            } else if filteredProjects.count <= 6 {
-                VStack(spacing: 6) {
-                    ForEach(filteredProjects) { proj in
-                        projectRow(proj)
-                    }
-                }
             } else {
                 ScrollView {
                     VStack(spacing: 6) {
@@ -233,10 +253,12 @@ struct MenuBarView: View {
                             projectRow(proj)
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(height: 300)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(height: 300)
     }
 
     private func projectRow(_ proj: ProjectModel) -> some View {
