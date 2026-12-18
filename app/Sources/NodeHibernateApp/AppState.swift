@@ -56,11 +56,13 @@ final class AppState: ObservableObject {
 
     func startPolling() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+        let newTimer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refresh()
             }
         }
+        RunLoop.main.add(newTimer, forMode: .common)
+        timer = newTimer
     }
 
     func bundledExecutableURL(named name: String) -> URL? {
@@ -104,8 +106,11 @@ final class AppState: ObservableObject {
         proc.standardError = FileHandle.nullDevice
         do {
             try proc.run()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                self?.refresh()
+            for delay in [0.25, 0.75, 1.5] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, !self.daemonRunning else { return }
+                    self.refresh()
+                }
             }
         } catch {
             bannerError = "Failed to start background daemon: \(error.localizedDescription)"

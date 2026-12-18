@@ -53,6 +53,9 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 460)
+        .onAppear {
+            state.refresh()
+        }
         .confirmationDialog(
             "Vacuum \(confirmHibernateTarget?.name ?? "project")?",
             isPresented: Binding(
@@ -217,21 +220,21 @@ struct MenuBarView: View {
                 .padding(.vertical, 18)
                 .background(NodeVacTheme.cardBackground.opacity(0.6))
                 .cornerRadius(10)
+            } else if filteredProjects.count <= 6 {
+                VStack(spacing: 6) {
+                    ForEach(filteredProjects) { proj in
+                        projectRow(proj)
+                    }
+                }
             } else {
                 ScrollView {
                     VStack(spacing: 6) {
-                        ForEach(filteredProjects.prefix(8)) { proj in
+                        ForEach(filteredProjects) { proj in
                             projectRow(proj)
-                        }
-                        if filteredProjects.count > 8 {
-                            Text("+\(filteredProjects.count - 8) more in Dashboard")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .padding(.top, 2)
                         }
                     }
                 }
-                .frame(maxHeight: 300)
+                .frame(height: 300)
             }
         }
     }
