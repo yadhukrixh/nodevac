@@ -166,6 +166,16 @@ struct DashboardView: View {
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
+                if !state.shellInstalled {
+                    Button {
+                        selectedSection = .settings
+                    } label: {
+                        Label("Enable Zsh Auto-Restore", systemImage: "terminal")
+                            .font(.caption2.weight(.medium))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundColor(.orange)
+                }
                 HStack(spacing: 6) {
                     Button("Scan…") {
                         state.chooseFolderAndScan()

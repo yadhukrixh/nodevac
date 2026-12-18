@@ -7,6 +7,10 @@ _node_hibernate_find_bin() {
         echo "$NODEVAC_CLI_BIN"
         return 0
     fi
+    if [[ -n "${NODEVAC_INSTALLED_CLI:-}" && -x "${NODEVAC_INSTALLED_CLI}" ]]; then
+        echo "$NODEVAC_INSTALLED_CLI"
+        return 0
+    fi
     local candidates=(
         "$HOME/.local/bin/nodevac"
         "$HOME/.local/bin/node-hibernate"
