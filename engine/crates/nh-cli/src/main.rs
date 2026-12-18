@@ -844,7 +844,12 @@ fn zshrc_path() -> PathBuf {
 
 fn cmd_shell_install() -> Result<i32, String> {
     let script_path = zsh_script_install_path();
-    fs::write(&script_path, EMBEDDED_ZSH_SCRIPT).map_err(|e| e.to_string())?;
+    let exe_header = env::current_exe()
+        .ok()
+        .map(|p| format!("export NODEVAC_INSTALLED_CLI=\"{}\"\n", p.display()))
+        .unwrap_or_default();
+    let script_contents = format!("{exe_header}{EMBEDDED_ZSH_SCRIPT}");
+    fs::write(&script_path, script_contents).map_err(|e| e.to_string())?;
 
     let zshrc = zshrc_path();
     let existing = replace_marked_block_with(

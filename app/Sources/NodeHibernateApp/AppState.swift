@@ -23,12 +23,14 @@ final class AppState: ObservableObject {
 
     private let launchAgentLabel = "com.nodevac.daemon"
     private let appLaunchAgentLabel = "com.nodevac.app"
+    private let shellOptOutKey = "nodevac.shellIntegrationUserDisabled"
 
     init() {
         setupNotificationsIfBundled()
         ensureDaemonRunningOnLaunch()
         refresh()
         refreshLocalStatuses()
+        ensureShellIntegrationOnLaunch()
         startPolling()
     }
 
@@ -391,15 +393,27 @@ final class AppState: ObservableObject {
         launchAtLoginEnabled = FileManager.default.fileExists(atPath: agentPlist.path)
     }
 
+    func ensureShellIntegrationOnLaunch() {
+        guard !UserDefaults.standard.bool(forKey: shellOptOutKey) else { return }
+        let wasInstalled = shellInstalled
+        let msg = wasInstalled ? nil : "Auto-restore enabled for new zsh terminals (run 'source ~/.zshrc' in open tabs)."
+        runCliTool(args: ["shell-install"], successMessage: msg)
+    }
+
     func installShellIntegration() {
-        runCliTool(args: ["shell-install"], successMessage: "Zsh shell integration installed.")
+        UserDefaults.standard.set(false, forKey: shellOptOutKey)
+        runCliTool(
+            args: ["shell-install"],
+            successMessage: "Zsh shell integration installed. Open a new terminal tab or run 'source ~/.zshrc'."
+        )
     }
 
     func uninstallShellIntegration() {
+        UserDefaults.standard.set(true, forKey: shellOptOutKey)
         runCliTool(args: ["shell-uninstall"], successMessage: "Zsh shell integration removed.")
     }
 
-    private func runCliTool(args: [String], successMessage: String) {
+    private func runCliTool(args: [String], successMessage: String?) {
         guard let cli = bundledExecutableURL(named: "node-hibernate") else {
             bannerError = "node-hibernate CLI binary not found."
             return
@@ -415,7 +429,9 @@ final class AppState: ObservableObject {
                 proc.waitUntilExit()
                 DispatchQueue.main.async { [weak self] in
                     if proc.terminationStatus == 0 {
-                        self?.bannerInfo = successMessage
+                        if let successMessage {
+                            self?.bannerInfo = successMessage
+                        }
                         self?.bannerError = nil
                     } else {
                         let data = errPipe.fileHandleForReading.readDataToEndOfFile()
